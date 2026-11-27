@@ -1,0 +1,773 @@
+{
+  "info": {
+    "name": "Enroute API",
+    "description": "Enroute — AI-powered intelligent carpooling platform. Run requests top-to-bottom: Auth → Users → Rides → Bookings. Access tokens are captured automatically into the {{accessToken}} collection variable.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080/api" },
+    { "key": "accessToken", "value": "" },
+    { "key": "refreshToken", "value": "" },
+    { "key": "rideId", "value": "" },
+    { "key": "bookingId", "value": "" },
+    { "key": "driverId", "value": "" },
+    { "key": "vehicleId", "value": "" },
+    { "key": "conversationId", "value": "" },
+    { "key": "shareToken", "value": "" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/auth/register", "host": ["{{baseUrl}}"], "path": ["auth", "register"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Ada Driver\",\n  \"email\": \"ada.driver+{{$timestamp}}@example.com\",\n  \"password\": \"Passw0rd!123\",\n  \"phone\": \"+15550001111\",\n  \"role\": \"BOTH\"\n}"
+            },
+            "description": "Creates an account and returns an access + refresh token. Role is one of PASSENGER, DRIVER, BOTH."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "if (b.token) { pm.collectionVariables.set('accessToken', b.token); }",
+                  "if (b.refreshToken) { pm.collectionVariables.set('refreshToken', b.refreshToken); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] },
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"ada@example.com\",\n  \"password\": \"Passw0rd!123\"\n}" },
+            "description": "Authenticate and obtain a new token pair."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "if (b.token) { pm.collectionVariables.set('accessToken', b.token); }",
+                  "if (b.refreshToken) { pm.collectionVariables.set('refreshToken', b.refreshToken); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh token",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/auth/refresh", "host": ["{{baseUrl}}"], "path": ["auth", "refresh"] },
+            "body": { "mode": "raw", "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}" }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "if (b.token) { pm.collectionVariables.set('accessToken', b.token); }",
+                  "if (b.refreshToken) { pm.collectionVariables.set('refreshToken', b.refreshToken); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/auth/logout", "host": ["{{baseUrl}}"], "path": ["auth", "logout"] }
+          }
+        },
+        {
+          "name": "Forgot password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/auth/forgot-password", "host": ["{{baseUrl}}"], "path": ["auth", "forgot-password"] },
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"ada@example.com\"\n}" }
+          }
+        },
+        {
+          "name": "Reset password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/auth/reset-password", "host": ["{{baseUrl}}"], "path": ["auth", "reset-password"] },
+            "body": { "mode": "raw", "raw": "{\n  \"token\": \"<reset-token>\",\n  \"password\": \"NewPassw0rd!123\"\n}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "Get my profile",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/users/me", "host": ["{{baseUrl}}"], "path": ["users", "me"] }
+          }
+        },
+        {
+          "name": "Update my profile",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/users/me", "host": ["{{baseUrl}}"], "path": ["users", "me"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Ada Driver\",\n  \"phone\": \"+15550002222\",\n  \"bio\": \"Frequent Bay Area commuter.\",\n  \"gender\": \"FEMALE\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Upload avatar",
+          "request": {
+            "method": "POST",
+            "body": { "mode": "formdata", "formdata": [{ "key": "file", "type": "file", "src": "" }] },
+            "url": { "raw": "{{baseUrl}}/users/me/avatar", "host": ["{{baseUrl}}"], "path": ["users", "me", "avatar"] }
+          }
+        },
+        {
+          "name": "Upsert my vehicle",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/users/me/vehicle", "host": ["{{baseUrl}}"], "path": ["users", "me", "vehicle"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"make\": \"Toyota\",\n  \"model\": \"Prius\",\n  \"year\": 2021,\n  \"color\": \"Silver\",\n  \"licensePlate\": \"8ABC123\",\n  \"seats\": 4,\n  \"vehicleType\": \"SEDAN\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rides",
+      "item": [
+        {
+          "name": "Search rides",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/rides?from=San Francisco&to=Los Angeles&page=0&size=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["rides"],
+              "query": [
+                { "key": "from", "value": "San Francisco" },
+                { "key": "to", "value": "Los Angeles" },
+                { "key": "date", "value": "", "disabled": true },
+                { "key": "seats", "value": "1", "disabled": true },
+                { "key": "instantBook", "value": "true", "disabled": true },
+                { "key": "maxPrice", "value": "", "disabled": true },
+                { "key": "sort", "value": "departure", "disabled": true },
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "20" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "if (b.content && b.content.length) { pm.collectionVariables.set('rideId', b.content[0].id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get ride by id",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/rides/{{rideId}}", "host": ["{{baseUrl}}"], "path": ["rides", "{{rideId}}"] }
+          }
+        },
+        {
+          "name": "Publish ride",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/rides", "host": ["{{baseUrl}}"], "path": ["rides"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"originCity\": \"San Francisco\",\n  \"originAddress\": \"Ferry Building\",\n  \"destinationCity\": \"Los Angeles\",\n  \"destinationAddress\": \"Union Station\",\n  \"departureTime\": \"2026-12-01T09:00:00Z\",\n  \"availableSeats\": 3,\n  \"pricePerSeat\": 25.00,\n  \"vehicleType\": \"SEDAN\",\n  \"instantBook\": true,\n  \"womenOnly\": false,\n  \"notes\": \"No smoking. One small bag each.\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["const b = pm.response.json();", "if (b.id) { pm.collectionVariables.set('rideId', b.id); }"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update ride",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/rides/{{rideId}}", "host": ["{{baseUrl}}"], "path": ["rides", "{{rideId}}"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"originCity\": \"San Francisco\",\n  \"originAddress\": \"Ferry Building\",\n  \"destinationCity\": \"Los Angeles\",\n  \"destinationAddress\": \"Union Station\",\n  \"departureTime\": \"2026-12-01T10:00:00Z\",\n  \"availableSeats\": 2,\n  \"pricePerSeat\": 28.00,\n  \"vehicleType\": \"SEDAN\"\n}"
+            }
+          }
+        },
+        {
+          "name": "My rides",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/rides/my", "host": ["{{baseUrl}}"], "path": ["rides", "my"] }
+          }
+        },
+        {
+          "name": "Cancel ride",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/rides/{{rideId}}", "host": ["{{baseUrl}}"], "path": ["rides", "{{rideId}}"] }
+          }
+        },
+        {
+          "name": "Popular routes",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/rides/popular", "host": ["{{baseUrl}}"], "path": ["rides", "popular"] }
+          }
+        },
+        {
+          "name": "Cities",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/rides/cities", "host": ["{{baseUrl}}"], "path": ["rides", "cities"] }
+          }
+        },
+        {
+          "name": "Vehicle types",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/rides/vehicle-types", "host": ["{{baseUrl}}"], "path": ["rides", "vehicle-types"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bookings",
+      "item": [
+        {
+          "name": "Create booking",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/bookings", "host": ["{{baseUrl}}"], "path": ["bookings"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rideId\": \"{{rideId}}\",\n  \"seats\": 1,\n  \"notes\": \"Front seat please\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["const b = pm.response.json();", "if (b.id) { pm.collectionVariables.set('bookingId', b.id); }"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My bookings",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/bookings/my", "host": ["{{baseUrl}}"], "path": ["bookings", "my"] }
+          }
+        },
+        {
+          "name": "Get booking",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/bookings/{{bookingId}}", "host": ["{{baseUrl}}"], "path": ["bookings", "{{bookingId}}"] }
+          }
+        },
+        {
+          "name": "Accept booking",
+          "request": {
+            "method": "PATCH",
+            "url": { "raw": "{{baseUrl}}/bookings/{{bookingId}}/accept", "host": ["{{baseUrl}}"], "path": ["bookings", "{{bookingId}}", "accept"] }
+          }
+        },
+        {
+          "name": "Reject booking",
+          "request": {
+            "method": "PATCH",
+            "url": { "raw": "{{baseUrl}}/bookings/{{bookingId}}/reject", "host": ["{{baseUrl}}"], "path": ["bookings", "{{bookingId}}", "reject"] }
+          }
+        },
+        {
+          "name": "Cancel booking",
+          "request": {
+            "method": "PATCH",
+            "url": { "raw": "{{baseUrl}}/bookings/{{bookingId}}/cancel", "host": ["{{baseUrl}}"], "path": ["bookings", "{{bookingId}}", "cancel"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reviews",
+      "item": [
+        {
+          "name": "Create review",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/reviews", "host": ["{{baseUrl}}"], "path": ["reviews"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rideId\": \"{{rideId}}\",\n  \"targetUserId\": \"{{driverId}}\",\n  \"rating\": 5,\n  \"comment\": \"Punctual and friendly driver.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "User reviews",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/reviews/user/{{driverId}}", "host": ["{{baseUrl}}"], "path": ["reviews", "user", "{{driverId}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Routes",
+      "item": [
+        {
+          "name": "Plan route",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/routes/plan", "host": ["{{baseUrl}}"], "path": ["routes", "plan"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origin\": { \"lat\": 37.7749, \"lng\": -122.4194 },\n  \"destination\": { \"lat\": 34.0522, \"lng\": -118.2437 },\n  \"optimize\": \"BALANCED\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Common routes",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/routes/common", "host": ["{{baseUrl}}"], "path": ["routes", "common"] }
+          }
+        },
+        {
+          "name": "Hotspots",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/routes/hotspots", "host": ["{{baseUrl}}"], "path": ["routes", "hotspots"] }
+          }
+        },
+        {
+          "name": "Submit route feedback",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/routes/feedback", "host": ["{{baseUrl}}"], "path": ["routes", "feedback"] },
+            "body": { "mode": "raw", "raw": "{\n  \"rideId\": \"{{rideId}}\",\n  \"rating\": 4,\n  \"comment\": \"Smooth route.\"\n}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pricing",
+      "item": [
+        {
+          "name": "Estimate price",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/pricing/estimate", "host": ["{{baseUrl}}"], "path": ["pricing", "estimate"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"originCity\": \"San Francisco\",\n  \"destinationCity\": \"Los Angeles\",\n  \"seats\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Ride pricing",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/pricing/rides/{{rideId}}", "host": ["{{baseUrl}}"], "path": ["pricing", "rides", "{{rideId}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Drivers (verification)",
+      "item": [
+        {
+          "name": "My driver profile",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/drivers/me", "host": ["{{baseUrl}}"], "path": ["drivers", "me"] }
+          }
+        },
+        {
+          "name": "Update driver profile",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/drivers/me", "host": ["{{baseUrl}}"], "path": ["drivers", "me"] },
+            "body": { "mode": "raw", "raw": "{\n  \"licenseNumber\": \"D1234567\",\n  \"yearsDriving\": 8\n}" }
+          }
+        },
+        {
+          "name": "Upload driver document",
+          "request": {
+            "method": "POST",
+            "body": { "mode": "formdata", "formdata": [{ "key": "file", "type": "file", "src": "" }] },
+            "url": { "raw": "{{baseUrl}}/drivers/me/documents", "host": ["{{baseUrl}}"], "path": ["drivers", "me", "documents"] }
+          }
+        },
+        {
+          "name": "Submit for verification",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/drivers/me/submit", "host": ["{{baseUrl}}"], "path": ["drivers", "me", "submit"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Safety",
+      "item": [
+        {
+          "name": "List emergency contacts",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/safety/contacts", "host": ["{{baseUrl}}"], "path": ["safety", "contacts"] }
+          }
+        },
+        {
+          "name": "Add emergency contact",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/safety/contacts", "host": ["{{baseUrl}}"], "path": ["safety", "contacts"] },
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Mom\",\n  \"phone\": \"+15550003333\",\n  \"email\": \"mom@example.com\",\n  \"relationship\": \"Family\"\n}" }
+          }
+        },
+        {
+          "name": "Trigger SOS",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/safety/sos", "host": ["{{baseUrl}}"], "path": ["safety", "sos"] },
+            "body": { "mode": "raw", "raw": "{\n  \"rideId\": \"{{rideId}}\",\n  \"latitude\": 37.7749,\n  \"longitude\": -122.4194,\n  \"message\": \"Feeling unsafe\"\n}" }
+          }
+        },
+        {
+          "name": "Submit safety report",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/safety/report", "host": ["{{baseUrl}}"], "path": ["safety", "report"] },
+            "body": { "mode": "raw", "raw": "{\n  \"rideId\": \"{{rideId}}\",\n  \"category\": \"HARASSMENT\",\n  \"description\": \"Inappropriate behaviour.\"\n}" }
+          }
+        },
+        {
+          "name": "My safety events",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/safety/events", "host": ["{{baseUrl}}"], "path": ["safety", "events"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tracking",
+      "item": [
+        {
+          "name": "Post driver location",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/tracking/rides/{{rideId}}/location", "host": ["{{baseUrl}}"], "path": ["tracking", "rides", "{{rideId}}", "location"] },
+            "body": { "mode": "raw", "raw": "{\n  \"latitude\": 37.7749,\n  \"longitude\": -122.4194,\n  \"heading\": 180,\n  \"speedMph\": 42\n}" }
+          }
+        },
+        {
+          "name": "Ride tracking state",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/tracking/rides/{{rideId}}", "host": ["{{baseUrl}}"], "path": ["tracking", "rides", "{{rideId}}"] }
+          }
+        },
+        {
+          "name": "Start ride",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/tracking/rides/{{rideId}}/start", "host": ["{{baseUrl}}"], "path": ["tracking", "rides", "{{rideId}}", "start"] }
+          }
+        },
+        {
+          "name": "Complete ride",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/tracking/rides/{{rideId}}/complete", "host": ["{{baseUrl}}"], "path": ["tracking", "rides", "{{rideId}}", "complete"] }
+          }
+        },
+        {
+          "name": "Create tracking share link",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/tracking/rides/{{rideId}}/share", "host": ["{{baseUrl}}"], "path": ["tracking", "rides", "{{rideId}}", "share"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["const b = pm.response.json();", "if (b.token) { pm.collectionVariables.set('shareToken', b.token); }"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Public shared view",
+          "auth": { "type": "noauth" },
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/tracking/share/{{shareToken}}", "host": ["{{baseUrl}}"], "path": ["tracking", "share", "{{shareToken}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "AI",
+      "item": [
+        {
+          "name": "Assistant chat",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/ai/assistant/chat", "host": ["{{baseUrl}}"], "path": ["ai", "assistant", "chat"] },
+            "body": { "mode": "raw", "raw": "{\n  \"message\": \"Find me a ride from San Francisco to Los Angeles tomorrow\"\n}" }
+          }
+        },
+        {
+          "name": "My reliability",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/ai/reliability/me", "host": ["{{baseUrl}}"], "path": ["ai", "reliability", "me"] }
+          }
+        },
+        {
+          "name": "Driver reliability",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/ai/reliability/{{driverId}}", "host": ["{{baseUrl}}"], "path": ["ai", "reliability", "{{driverId}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Support",
+      "item": [
+        {
+          "name": "Submit contact form",
+          "auth": { "type": "noauth" },
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/contact", "host": ["{{baseUrl}}"], "path": ["contact"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Jane Doe\",\n  \"email\": \"jane@example.com\",\n  \"subject\": \"Question about refunds\",\n  \"message\": \"How do cancellations work?\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "description": "Requires an account with the ADMIN role (obtained out of band).",
+      "item": [
+        {
+          "name": "Analytics",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/admin/analytics", "host": ["{{baseUrl}}"], "path": ["admin", "analytics"] }
+          }
+        },
+        {
+          "name": "System status",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/admin/system", "host": ["{{baseUrl}}"], "path": ["admin", "system"] }
+          }
+        },
+        {
+          "name": "List users",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/admin/users?page=0&size=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "users"],
+              "query": [
+                { "key": "role", "value": "DRIVER", "disabled": true },
+                { "key": "q", "value": "", "disabled": true },
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update user",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/admin/users/{{driverId}}", "host": ["{{baseUrl}}"], "path": ["admin", "users", "{{driverId}}"] },
+            "body": { "mode": "raw", "raw": "{\n  \"role\": \"BOTH\",\n  \"active\": true\n}" }
+          }
+        },
+        {
+          "name": "Pending verifications",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/admin/verifications", "host": ["{{baseUrl}}"], "path": ["admin", "verifications"] }
+          }
+        },
+        {
+          "name": "Decide verification",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/admin/verifications/{{driverId}}/decision", "host": ["{{baseUrl}}"], "path": ["admin", "verifications", "{{driverId}}", "decision"] },
+            "body": { "mode": "raw", "raw": "{\n  \"approve\": true,\n  \"note\": \"Documents verified\"\n}" }
+          }
+        },
+        {
+          "name": "List vehicles",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/admin/vehicles?page=0&size=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "vehicles"],
+              "query": [
+                { "key": "verified", "value": "false", "disabled": true },
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Verify vehicle",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/admin/vehicles/{{vehicleId}}/verify", "host": ["{{baseUrl}}"], "path": ["admin", "vehicles", "{{vehicleId}}", "verify"] },
+            "body": { "mode": "raw", "raw": "{\n  \"verified\": true\n}" }
+          }
+        },
+        {
+          "name": "List rides",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/admin/rides?page=0&size=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "rides"],
+              "query": [
+                { "key": "status", "value": "SCHEDULED", "disabled": true },
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin cancel ride",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/admin/rides/{{rideId}}/cancel", "host": ["{{baseUrl}}"], "path": ["admin", "rides", "{{rideId}}", "cancel"] },
+            "body": { "mode": "raw", "raw": "{\n  \"reason\": \"Safety concern reported\"\n}" }
+          }
+        },
+        {
+          "name": "Flagged reviews",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/admin/reviews/flagged", "host": ["{{baseUrl}}"], "path": ["admin", "reviews", "flagged"] }
+          }
+        },
+        {
+          "name": "Disputed cancellations",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/admin/cancellations/disputes", "host": ["{{baseUrl}}"], "path": ["admin", "cancellations", "disputes"] }
+          }
+        },
+        {
+          "name": "Compensations",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/admin/compensations?page=0&size=20", "host": ["{{baseUrl}}"], "path": ["admin", "compensations"], "query": [{ "key": "page", "value": "0" }, { "key": "size", "value": "20" }] }
+          }
+        },
+        {
+          "name": "Pricing configuration",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/admin/pricing", "host": ["{{baseUrl}}"], "path": ["admin", "pricing"] }
+          }
+        },
+        {
+          "name": "Safety events",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/admin/safety-events?page=0&size=20", "host": ["{{baseUrl}}"], "path": ["admin", "safety-events"], "query": [{ "key": "page", "value": "0" }, { "key": "size", "value": "20" }] }
+          }
+        },
+        {
+          "name": "Audit logs",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/admin/audit-logs?page=0&size=20", "host": ["{{baseUrl}}"], "path": ["admin", "audit-logs"], "query": [{ "key": "page", "value": "0" }, { "key": "size", "value": "20" }] }
+          }
+        }
+      ]
+    }
+  ]
+}

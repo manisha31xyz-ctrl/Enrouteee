@@ -1,0 +1,17 @@
+spring:
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/enroute}
+    username: ${DATABASE_USERNAME:enroute}
+    password: ${DATABASE_PASSWORD:enroute}
+    hikari:
+      maximum-pool-size: 10
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+
+enroute:
+  verification:
+    required: false
+  redis:
+    enabled: ${REDIS_ENABLED:false}

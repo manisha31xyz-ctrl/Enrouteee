@@ -1,0 +1,153 @@
+spring:
+  application:
+    name: enroute
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  cache:
+    type: caffeine
+    caffeine:
+      spec: maximumSize=500,expireAfterWrite=10m
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${SMTP_AUTH:true}
+          starttls:
+            enable: ${SMTP_STARTTLS:true}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  forward-headers-strategy: framework
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when_authorized
+  health:
+    # Mail is an optional integration (SMTP_HOST may be empty). Without this the
+    # mail health indicator probes an unconfigured host and reports the whole
+    # application as DOWN, breaking readiness checks.
+    mail:
+      enabled: ${MAIL_HEALTH_ENABLED:false}
+
+springdoc:
+  api-docs:
+    path: /api/docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+enroute:
+  public-base-url: ${PUBLIC_BASE_URL:http://localhost:8080}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  jwt:
+    secret: ${JWT_SECRET:dev-only-change-me-to-a-long-random-secret-key}
+    access-ttl: ${JWT_ACCESS_TTL:15m}
+    refresh-ttl: ${JWT_REFRESH_TTL:7d}
+  storage:
+    root: ${STORAGE_ROOT:./uploads}
+  verification:
+    required: ${DRIVER_VERIFICATION_REQUIRED:false}
+  rides:
+    auto-complete-hours: ${RIDE_AUTO_COMPLETE_HOURS:6}
+    reminder-lead: ${RIDE_REMINDER_LEAD:1h}
+    lifecycle-interval: ${RIDE_LIFECYCLE_INTERVAL:PT15M}
+    lifecycle-initial-delay: ${RIDE_LIFECYCLE_INITIAL_DELAY:PT1M}
+  redis:
+    enabled: ${REDIS_ENABLED:false}
+  pricing:
+    per-mile: ${PRICE_PER_MILE:0.18}
+    per-minute: ${PRICE_PER_MINUTE:0.05}
+    fuel-per-mile: ${PRICE_FUEL_PER_MILE:0.12}
+    min-price: ${PRICE_MIN:0}
+    max-price: ${PRICE_MAX:500}
+    max-multiplier: ${PRICE_MAX_MULTIPLIER:1.8}
+    min-multiplier: ${PRICE_MIN_MULTIPLIER:0.6}
+  reliability:
+    min-samples: ${RELIABILITY_MIN_SAMPLES:3}
+  cancellation:
+    free-window-hours: ${CANCEL_FREE_WINDOW_HOURS:24}
+    late-passenger-percent: ${CANCEL_LATE_PASSENGER_PERCENT:50}
+    driver-cancel-percent: ${CANCEL_DRIVER_PERCENT:100}
+  tracking:
+    location-ttl: ${TRACKING_LOCATION_TTL:2m}
+    link-ttl: ${TRACKING_LINK_TTL:12h}
+    retention-days: ${TRACKING_RETENTION_DAYS:14}
+    min-update-interval: ${TRACKING_MIN_UPDATE_INTERVAL:2s}
+    max-clock-skew: ${TRACKING_MAX_CLOCK_SKEW:5m}
+    average-mph: ${TRACKING_AVERAGE_MPH:35}
+    cleanup-interval: ${TRACKING_CLEANUP_INTERVAL:PT1H}
+    cleanup-initial-delay: ${TRACKING_CLEANUP_INITIAL_DELAY:PT2M}
+  ai:
+    provider: ${LLM_PROVIDER:none}
+    base-url: ${LLM_BASE_URL:https://api.openai.com/v1}
+    api-key: ${LLM_API_KEY:}
+    model: ${LLM_MODEL:gpt-4o-mini}
+    timeout: ${LLM_TIMEOUT:20s}
+  maps:
+    provider: ${MAPS_PROVIDER:none}
+    osrm-base-url: ${OSRM_BASE_URL:https://router.project-osrm.org}
+    nominatim-base-url: ${NOMINATIM_BASE_URL:https://nominatim.openstreetmap.org}
+    user-agent: ${MAPS_USER_AGENT:enroute-carpooling/1.0}
+    traffic-provider: ${TRAFFIC_PROVIDER:none}
+    traffic-api-key: ${TRAFFIC_API_KEY:}
+    traffic-base-url: ${TRAFFIC_BASE_URL:}
+  sms:
+    provider: ${SMS_PROVIDER:none}
+    base-url: ${SMS_BASE_URL:}
+    api-key: ${SMS_API_KEY:}
+    from: ${SMS_FROM:}
+  payments:
+    provider: ${PAYMENT_PROVIDER:none}
+    api-key: ${PAYMENT_API_KEY:}
+    base-url: ${PAYMENT_BASE_URL:}
+  geo:
+    postgis: ${POSTGIS_ENABLED:false}
+  admin:
+    email: ${ENROUTE_ADMIN_EMAIL:}
+    password: ${ENROUTE_ADMIN_PASSWORD:}
+    name: ${ENROUTE_ADMIN_NAME:Enroute Admin}
+  security:
+    auth-rate-limit-per-minute: ${AUTH_RATE_LIMIT:20}
+    ai-rate-limit-per-minute: ${AI_RATE_LIMIT:30}
+    upload-rate-limit-per-minute: ${UPLOAD_RATE_LIMIT:10}
+
+logging:
+  level:
+    root: INFO
+    com.enroute: INFO
+    org.springframework.security: WARN

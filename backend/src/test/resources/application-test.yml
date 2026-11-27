@@ -1,0 +1,45 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:enroute;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE;NON_KEYWORDS=YEAR
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+  flyway:
+    enabled: false
+  mail:
+    host: ""
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+
+enroute:
+  jwt:
+    secret: test-secret-key-must-be-at-least-32-bytes
+    access-ttl: 30m
+    refresh-ttl: 2d
+  verification:
+    required: false
+  redis:
+    enabled: false
+  geo:
+    postgis: false
+  maps:
+    provider: none
+    traffic-provider: none
+  ai:
+    provider: none
+    api-key: ""
+  sms:
+    provider: none
+  payments:
+    provider: none
+  admin:
+    email: ""
+    password: ""
