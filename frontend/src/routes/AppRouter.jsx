@@ -65,7 +65,6 @@ export function AppRouter() {
             <Route path="/" element={<HomePage />} />
             <Route path="/search" element={<SearchPage />} />
             <Route path="/rides/:id" element={<RideDetailsPage />} />
-            <Route path="/routes" element={<SmartRoutesPage />} />
             <Route path="/about" element={<AboutPage />} />
             <Route path="/contact" element={<ContactPage />} />
             {/* Read-only shared trip view — open to anyone with the link */}
@@ -104,6 +103,7 @@ export function AppRouter() {
             }
           >
             <Route path="/offer" element={<OfferRidePage />} />
+            <Route path="/routes" element={<SmartRoutesPage />} />
             <Route path="/rides/:id/edit" element={<EditRidePage />} />
             <Route path="/rides/:id/book" element={<BookSeatPage />} />
             <Route path="/rides/:id/track" element={<TrackingPage />} />
