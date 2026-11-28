@@ -1,6 +1,19 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { Menu, X, ChevronDown, LogOut, User, Car, BookOpen } from 'lucide-react';
+import {
+  Menu,
+  X,
+  ChevronDown,
+  LogOut,
+  User,
+  Car,
+  BookOpen,
+  LayoutDashboard,
+  Gauge,
+  ShieldCheck,
+  ShieldAlert,
+  Sparkles,
+} from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import toast from 'react-hot-toast';
 import logoImg from '../../assets/images/logo.png';
@@ -8,11 +21,23 @@ import logoImg from '../../assets/images/logo.png';
 const NAV_LINKS = [
   { to: '/search', label: 'Find a ride' },
   { to: '/offer', label: 'Offer a ride' },
+  { to: '/routes', label: 'Smart routes' },
   { to: '/about', label: 'How it works' },
 ];
 
+/** Account menu entries, filtered by role. */
+const ACCOUNT_LINKS = [
+  { to: '/account/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/account/my-bookings', label: 'My bookings', icon: BookOpen, roles: ['PASSENGER', 'BOTH'] },
+  { to: '/account/my-rides', label: 'My rides', icon: Car, roles: ['DRIVER', 'BOTH'] },
+  { to: '/account/driver/dashboard', label: 'Driver dashboard', icon: Car, roles: ['DRIVER', 'BOTH'] },
+  { to: '/account/reliability', label: 'Reliability', icon: Gauge, roles: ['DRIVER', 'BOTH'] },
+  { to: '/account/safety', label: 'Safety centre', icon: ShieldCheck },
+  { to: '/account/profile', label: 'Profile', icon: User },
+];
+
 export function Navbar() {
-  const { user, isAuthenticated, logout } = useAuth();
+  const { user, isAuthenticated, isAdmin, hasRole, logout } = useAuth();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -20,6 +45,7 @@ export function Navbar() {
   const handleLogout = async () => {
     await logout();
     setDropdownOpen(false);
+    setMobileOpen(false);
     toast.success('You have been signed out.');
     navigate('/');
   };
@@ -27,6 +53,8 @@ export function Navbar() {
   const initials = user?.fullName
     ? user.fullName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
     : '?';
+
+  const accountLinks = ACCOUNT_LINKS.filter((item) => !item.roles || hasRole(item.roles));
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 bg-surface/90 backdrop-blur-md shadow-[0_1px_8px_rgba(25,56,43,0.04)]">
@@ -116,26 +144,44 @@ export function Navbar() {
                       onClick={() => setDropdownOpen(false)}
                       aria-hidden="true"
                     />
-                    <div className="absolute right-0 top-full mt-2 w-56 bg-surface-container-lowest rounded-2xl border border-brand-border shadow-modal z-20 py-2 overflow-hidden">
+                    <div className="absolute right-0 top-full mt-2 w-60 bg-surface-container-lowest rounded-2xl border border-brand-border shadow-modal z-20 py-2 overflow-hidden">
                       <div className="px-4 py-3 border-b border-brand-border">
                         <p className="text-sm font-semibold text-primary">{user?.fullName}</p>
                         <p className="text-xs text-on-surface-variant truncate">{user?.email}</p>
                       </div>
-                      {[
-                        { to: '/account/profile', icon: <User className="w-4 h-4" />, label: 'Profile' },
-                        { to: '/account/my-rides', icon: <Car className="w-4 h-4" />, label: 'My rides' },
-                        { to: '/account/my-bookings', icon: <BookOpen className="w-4 h-4" />, label: 'My bookings' },
-                      ].map(({ to, icon, label }) => (
+
+                      {isAdmin && (
+                        <Link
+                          to="/admin"
+                          onClick={() => setDropdownOpen(false)}
+                          className="flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-secondary hover:bg-surface-container-low transition-colors"
+                        >
+                          <ShieldAlert className="w-4 h-4" />
+                          Admin console
+                        </Link>
+                      )}
+
+                      {accountLinks.map(({ to, icon: Icon, label }) => (
                         <Link
                           key={to}
                           to={to}
                           onClick={() => setDropdownOpen(false)}
                           className="flex items-center gap-3 px-4 py-2.5 text-sm text-on-surface hover:bg-surface-container-low transition-colors"
                         >
-                          <span className="text-on-surface-variant">{icon}</span>
+                          <span className="text-on-surface-variant"><Icon className="w-4 h-4" /></span>
                           {label}
                         </Link>
                       ))}
+
+                      <Link
+                        to="/assistant"
+                        onClick={() => setDropdownOpen(false)}
+                        className="flex items-center gap-3 px-4 py-2.5 text-sm text-on-surface hover:bg-surface-container-low transition-colors"
+                      >
+                        <span className="text-on-surface-variant"><Sparkles className="w-4 h-4" /></span>
+                        Travel assistant
+                      </Link>
+
                       <div className="border-t border-brand-border mt-1 pt-1">
                         <button
                           type="button"
@@ -167,7 +213,7 @@ export function Navbar() {
 
       {/* Mobile drawer */}
       {mobileOpen && (
-        <div className="md:hidden border-t border-brand-border bg-surface-container-lowest px-5 py-4 space-y-1">
+        <div className="md:hidden border-t border-brand-border bg-surface-container-lowest px-5 py-4 space-y-1 max-h-[calc(100vh-5rem)] overflow-y-auto">
           {NAV_LINKS.map(({ to, label }) => (
             <NavLink
               key={to}
@@ -202,12 +248,17 @@ export function Navbar() {
               </Link>
             </div>
           ) : (
-            <div className="pt-3 border-t border-brand-border mt-3">
-              {[
-                { to: '/account/profile', label: 'Profile' },
-                { to: '/account/my-rides', label: 'My rides' },
-                { to: '/account/my-bookings', label: 'My bookings' },
-              ].map(({ to, label }) => (
+            <div className="pt-3 border-t border-brand-border mt-3 space-y-1">
+              {isAdmin && (
+                <Link
+                  to="/admin"
+                  onClick={() => setMobileOpen(false)}
+                  className="block py-2.5 px-3 rounded-xl text-sm font-semibold text-secondary hover:bg-surface-container-low transition-colors"
+                >
+                  Admin console
+                </Link>
+              )}
+              {accountLinks.map(({ to, label }) => (
                 <Link
                   key={to}
                   to={to}
@@ -217,6 +268,13 @@ export function Navbar() {
                   {label}
                 </Link>
               ))}
+              <Link
+                to="/assistant"
+                onClick={() => setMobileOpen(false)}
+                className="block py-2.5 px-3 rounded-xl text-sm font-semibold text-on-surface-variant hover:text-primary hover:bg-surface-container-low transition-colors"
+              >
+                Travel assistant
+              </Link>
               <button
                 type="button"
                 onClick={handleLogout}

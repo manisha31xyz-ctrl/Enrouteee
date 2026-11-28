@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import toast from 'react-hot-toast';
 import { rideService } from '../services/rideService';
+import { pricingService } from '../services/pricingService';
 import { lookupService } from '../services/lookupService';
 import { useAuth } from '../hooks/useAuth';
 import { useFetch } from '../hooks/useFetch';
@@ -14,7 +15,7 @@ import { Select } from '../components/common/Select';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
 import { extractApiError, formatCurrency } from '../utils/formatters';
-import { MapPin, Calendar, Clock, Users, DollarSign, ChevronRight } from 'lucide-react';
+import { MapPin, Calendar, Clock, Users, DollarSign, ChevronRight, ShieldCheck, Sparkles, X } from 'lucide-react';
 
 const schema = z.object({
   origin: z.string().min(2, 'Enter your departure city'),
@@ -28,9 +29,15 @@ const schema = z.object({
   instantBook: z.boolean().optional(),
   smokingAllowed: z.boolean().optional(),
   petsAllowed: z.boolean().optional(),
+  womenOnly: z.boolean().optional(),
   luggageSize: z.enum(['SMALL', 'MEDIUM', 'LARGE']).optional(),
   vehicleType: z.string().optional(),
   routeNotes: z.string().optional(),
+  distanceMiles: z.string().optional(),
+  originLat: z.string().optional(),
+  originLng: z.string().optional(),
+  destLat: z.string().optional(),
+  destLng: z.string().optional(),
 });
 
 const LUGGAGE_OPTIONS = [
@@ -59,10 +66,12 @@ export default function OfferRidePage() {
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const [priceSuggestion, setPriceSuggestion] = useState(null);
+  const [suggesting, setSuggesting] = useState(false);
   const { data: vehicleTypes } = useFetch(() => lookupService.getVehicleTypes(), []);
   const vehicleOptions = Array.isArray(vehicleTypes) ? vehicleTypes : [];
 
-  const { register, handleSubmit, control, watch, formState: { errors } } = useForm({
+  const { register, handleSubmit, control, watch, getValues, setValue, formState: { errors } } = useForm({
     resolver: zodResolver(schema),
     defaultValues: {
       availableSeats: 2,
@@ -70,11 +79,49 @@ export default function OfferRidePage() {
       instantBook: true,
       smokingAllowed: false,
       petsAllowed: false,
+      womenOnly: false,
       luggageSize: 'MEDIUM',
     },
   });
 
-  const watchedValues = watch(['origin', 'destination', 'departureDate', 'departureTime', 'availableSeats', 'pricePerSeat']);
+  const watchedValues = watch(['origin', 'destination', 'departureDate', 'departureTime', 'availableSeats', 'pricePerSeat', 'distanceMiles']);
+
+  // Ask the backend pricing engine for a fair price (never computed on the client).
+  const suggestPrice = async () => {
+    const values = getValues();
+    const distance = Number(values.distanceMiles);
+    if (!distance || distance <= 0) {
+      toast.error('Enter an estimated trip distance (miles) first.');
+      return;
+    }
+    setSuggesting(true);
+    try {
+      const seats = Number(values.availableSeats) || 1;
+      const res = await pricingService.estimate({
+        distanceMiles: distance,
+        seatsAvailable: seats,
+        totalSeats: seats,
+        womenOnly: !!values.womenOnly,
+      });
+      setPriceSuggestion(res);
+    } catch (err) {
+      toast.error(extractApiError(err, 'Could not fetch a price suggestion.'));
+    } finally {
+      setSuggesting(false);
+    }
+  };
+
+  const applySuggestedPrice = () => {
+    if (priceSuggestion?.finalPrice == null) return;
+    setValue('pricePerSeat', priceSuggestion.finalPrice, { shouldValidate: true });
+    toast.success('Suggested price applied.');
+  };
+
+  const num = (v) => {
+    if (v === '' || v === undefined || v === null) return undefined;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : undefined;
+  };
 
   const onSubmit = async (data) => {
     setSubmitting(true);
@@ -92,9 +139,14 @@ export default function OfferRidePage() {
         instantBook: data.instantBook ?? true,
         smokingAllowed: data.smokingAllowed ?? false,
         petsAllowed: data.petsAllowed ?? false,
+        womenOnly: data.womenOnly ?? false,
         luggageSize: data.luggageSize,
         vehicleType: data.vehicleType || undefined,
         routeNotes: data.routeNotes,
+        originLat: num(data.originLat),
+        originLng: num(data.originLng),
+        destLat: num(data.destLat),
+        destLng: num(data.destLng),
       });
       toast.success('Your ride has been published! 🚗');
       navigate(`/rides/${ride.id}`);
@@ -137,6 +189,19 @@ export default function OfferRidePage() {
             <CityInput label="Destination city" placeholder="Destination city" icon={<MapPin className="w-4 h-4" />} error={errors.destination?.message} {...register('destination')} />
             <Input label="Pickup point (optional)" placeholder="e.g. Caltrain Station, 4th & King" error={errors.pickupPoint?.message} {...register('pickupPoint')} />
             <Input label="Drop-off point (optional)" placeholder="e.g. Union Station" error={errors.dropoffPoint?.message} {...register('dropoffPoint')} />
+
+            <details className="rounded-xl border border-brand-border bg-surface-container-low px-4 py-3">
+              <summary className="cursor-pointer text-sm font-semibold text-on-surface select-none">
+                GPS coordinates (optional — improves route &amp; pricing accuracy)
+              </summary>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+                <Input label="Origin latitude" type="number" step="any" placeholder="e.g. 37.7749" {...register('originLat')} />
+                <Input label="Origin longitude" type="number" step="any" placeholder="e.g. -122.4194" {...register('originLng')} />
+                <Input label="Destination latitude" type="number" step="any" placeholder="e.g. 34.0522" {...register('destLat')} />
+                <Input label="Destination longitude" type="number" step="any" placeholder="e.g. -118.2437" {...register('destLng')} />
+              </div>
+            </details>
+
             <div className="pt-2">
               <Button type="button" size="lg" className="w-full" onClick={goNext}>
                 Next: Schedule <ChevronRight className="w-4 h-4" />
@@ -156,6 +221,47 @@ export default function OfferRidePage() {
             <Input label="Departure time" type="time" icon={<Clock className="w-4 h-4" />} error={errors.departureTime?.message} {...register('departureTime')} />
             <Input label="Available seats" type="number" min={1} max={8} icon={<Users className="w-4 h-4" />} error={errors.availableSeats?.message} {...register('availableSeats')} />
             <Input label="Price per seat (USD)" type="number" min={0} step={0.5} icon={<DollarSign className="w-4 h-4" />} error={errors.pricePerSeat?.message} {...register('pricePerSeat')} />
+
+            {/* Backend price suggestion */}
+            <div className="rounded-xl border border-brand-border bg-surface-container-low p-4 space-y-3">
+              <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
+                <Sparkles className="w-4 h-4 text-secondary" />
+                Suggested price
+              </div>
+              <Input
+                label="Estimated trip distance (miles)"
+                type="number"
+                min={0}
+                step="any"
+                placeholder="e.g. 42"
+                hint="Used only to ask the pricing engine — not stored on the ride."
+                {...register('distanceMiles')}
+              />
+              <Button type="button" variant="secondary" onClick={suggestPrice} loading={suggesting} className="w-full">
+                Get suggested price
+              </Button>
+
+              {priceSuggestion && (
+                <div className="rounded-lg bg-surface-container-lowest border border-brand-border p-3 text-sm space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-on-surface-variant">Suggested fare</span>
+                    <span className="font-bold text-primary">{formatCurrency(priceSuggestion.finalPrice)}</span>
+                  </div>
+                  <div className="text-xs text-on-surface-variant space-y-0.5">
+                    <div className="flex justify-between"><span>Base fare</span><span>{formatCurrency(priceSuggestion.basePrice)}</span></div>
+                    <div className="flex justify-between"><span>Demand adjustment</span><span>{formatCurrency(priceSuggestion.demandAdjust)}</span></div>
+                    <div className="flex justify-between"><span>Route adjustment</span><span>{formatCurrency(priceSuggestion.routeAdjust)}</span></div>
+                  </div>
+                  {priceSuggestion.explanation && (
+                    <p className="text-xs text-on-surface-variant leading-relaxed">{priceSuggestion.explanation}</p>
+                  )}
+                  <Button type="button" size="sm" variant="lime" className="w-full mt-1" onClick={applySuggestedPrice}>
+                    Use this price
+                  </Button>
+                </div>
+              )}
+            </div>
+
             <div className="flex gap-3 pt-2">
               <Button type="button" variant="secondary" size="lg" className="flex-1" onClick={goBack}>Back</Button>
               <Button type="button" size="lg" className="flex-1" onClick={goNext}>Next: Preferences <ChevronRight className="w-4 h-4" /></Button>
@@ -176,6 +282,7 @@ export default function OfferRidePage() {
               { name: 'instantBook', label: 'Allow instant booking', hint: 'Passengers can book without waiting for your approval' },
               { name: 'smokingAllowed', label: 'Smoking allowed', hint: 'Allow passengers to smoke in your vehicle' },
               { name: 'petsAllowed', label: 'Pets allowed', hint: 'Allow passengers to bring pets' },
+              { name: 'womenOnly', label: 'Women-only ride', hint: 'Only show this ride to women passengers' },
             ].map(({ name, label, hint }) => (
               <Controller
                 key={name}

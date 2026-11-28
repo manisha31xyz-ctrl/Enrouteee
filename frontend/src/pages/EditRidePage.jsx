@@ -1,10 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import toast from 'react-hot-toast';
 import { rideService } from '../services/rideService';
+import { pricingService } from '../services/pricingService';
 import { lookupService } from '../services/lookupService';
 import { useFetch } from '../hooks/useFetch';
 import { CityInput } from '../components/common/CityInput';
@@ -17,8 +18,8 @@ import { Card } from '../components/common/Card';
 import { Loader } from '../components/common/Loader';
 import { ErrorState } from '../components/common/ErrorState';
 import { EmptyState } from '../components/common/EmptyState';
-import { extractApiError } from '../utils/formatters';
-import { ArrowLeft, MapPin, Calendar, Clock, Users, DollarSign } from 'lucide-react';
+import { extractApiError, formatCurrency } from '../utils/formatters';
+import { ArrowLeft, MapPin, Calendar, Clock, Users, DollarSign, Sparkles } from 'lucide-react';
 
 const schema = z.object({
   origin: z.string().min(2, 'Enter the departure city'),
@@ -33,6 +34,7 @@ const schema = z.object({
   instantBook: z.boolean().optional(),
   smokingAllowed: z.boolean().optional(),
   petsAllowed: z.boolean().optional(),
+  womenOnly: z.boolean().optional(),
   luggageSize: z.enum(['SMALL', 'MEDIUM', 'LARGE']).optional(),
   routeNotes: z.string().optional(),
 });
@@ -65,13 +67,36 @@ export default function EditRidePage() {
   const { data: vehicleTypes } = useFetch(() => lookupService.getVehicleTypes(), []);
   const vehicleOptions = Array.isArray(vehicleTypes) ? vehicleTypes : [];
 
+  const [priceSuggestion, setPriceSuggestion] = useState(null);
+  const [suggesting, setSuggesting] = useState(false);
+
   const {
     register,
     handleSubmit,
     control,
     reset,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(schema) });
+
+  // Ask the backend pricing engine to suggest a fare for this existing ride.
+  const suggestPrice = async () => {
+    setSuggesting(true);
+    try {
+      const res = await pricingService.suggestForRide(id);
+      setPriceSuggestion(res);
+    } catch (err) {
+      toast.error(extractApiError(err, 'Could not fetch a price suggestion.'));
+    } finally {
+      setSuggesting(false);
+    }
+  };
+
+  const applySuggestedPrice = () => {
+    if (priceSuggestion?.finalPrice == null) return;
+    setValue('pricePerSeat', priceSuggestion.finalPrice, { shouldValidate: true });
+    toast.success('Suggested price applied.');
+  };
 
   useEffect(() => {
     if (!ride) return;
@@ -88,6 +113,7 @@ export default function EditRidePage() {
       instantBook: ride.preferences?.instantBook ?? true,
       smokingAllowed: ride.preferences?.smokingAllowed ?? false,
       petsAllowed: ride.preferences?.petsAllowed ?? false,
+      womenOnly: ride.preferences?.womenOnly ?? false,
       luggageSize: ride.preferences?.luggageSize || 'MEDIUM',
       routeNotes: ride.routeNotes || '',
     });
@@ -109,6 +135,7 @@ export default function EditRidePage() {
         instantBook: data.instantBook ?? true,
         smokingAllowed: data.smokingAllowed ?? false,
         petsAllowed: data.petsAllowed ?? false,
+        womenOnly: data.womenOnly ?? false,
         luggageSize: data.luggageSize,
         routeNotes: data.routeNotes,
       });
@@ -221,6 +248,36 @@ export default function EditRidePage() {
               {...register('pricePerSeat')}
             />
           </div>
+
+          {/* Backend price suggestion for this ride */}
+          <div className="rounded-xl border border-brand-border bg-surface-container-low p-4 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
+              <Sparkles className="w-4 h-4 text-secondary" />
+              Backend price suggestion
+            </div>
+            <Button type="button" variant="secondary" onClick={suggestPrice} loading={suggesting}>
+              Suggest a price
+            </Button>
+            {priceSuggestion && (
+              <div className="rounded-lg bg-surface-container-lowest border border-brand-border p-3 text-sm space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-on-surface-variant">Suggested fare</span>
+                  <span className="font-bold text-primary">{formatCurrency(priceSuggestion.finalPrice)}</span>
+                </div>
+                <div className="text-xs text-on-surface-variant space-y-0.5">
+                  <div className="flex justify-between"><span>Base fare</span><span>{formatCurrency(priceSuggestion.basePrice)}</span></div>
+                  <div className="flex justify-between"><span>Demand adjustment</span><span>{formatCurrency(priceSuggestion.demandAdjust)}</span></div>
+                  <div className="flex justify-between"><span>Route adjustment</span><span>{formatCurrency(priceSuggestion.routeAdjust)}</span></div>
+                </div>
+                {priceSuggestion.explanation && (
+                  <p className="text-xs text-on-surface-variant leading-relaxed">{priceSuggestion.explanation}</p>
+                )}
+                <Button type="button" size="sm" variant="lime" onClick={applySuggestedPrice}>
+                  Use this price
+                </Button>
+              </div>
+            )}
+          </div>
         </Card>
 
         <Card className="space-y-5">
@@ -248,6 +305,7 @@ export default function EditRidePage() {
             { name: 'instantBook', label: 'Allow instant booking', hint: 'Passengers can book without your approval' },
             { name: 'smokingAllowed', label: 'Smoking allowed', hint: 'Allow passengers to smoke' },
             { name: 'petsAllowed', label: 'Pets allowed', hint: 'Allow passengers to bring pets' },
+            { name: 'womenOnly', label: 'Women-only ride', hint: 'Only show this ride to women passengers' },
           ].map(({ name, label, hint }) => (
             <Controller
               key={name}
