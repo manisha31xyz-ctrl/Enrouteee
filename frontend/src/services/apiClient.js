@@ -6,7 +6,7 @@ import { ENDPOINTS } from './endpoints';
 
 // TODO [SPRING BOOT]: Return consistent validation & exception JSON format via @RestControllerAdvice ({ status, message, errors: { field: errorMessage } }) | ALL /api/* | request: any | response: { status, message, errors }
 
-const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
+const baseURL = import.meta.env.VITE_API_BASE_URL || '/api';
 
 const apiClient = axios.create({
   baseURL,
