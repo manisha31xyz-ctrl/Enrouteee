@@ -84,6 +84,15 @@ export default function LoginPage() {
           <Button type="submit" variant="primary" size="lg" loading={isSubmitting} className="w-full">
             Sign in
           </Button>
+
+          <div className="text-right">
+            <Link
+              to="/forgot-password"
+              className="text-sm text-on-surface-variant hover:text-primary transition-colors"
+            >
+              Forgot password?
+            </Link>
+          </div>
         </form>
 
         <div className="mt-6 text-center text-sm text-on-surface-variant">

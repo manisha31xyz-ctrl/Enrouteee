@@ -2,7 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { formatDate, formatTime, formatDuration, formatCurrency } from '../../utils/formatters';
 import { Badge } from '../common/Badge';
 import { Button } from '../common/Button';
-import { Star, ArrowRight, Clock, Users, Zap, Leaf } from 'lucide-react';
+import { Star, ArrowRight, Clock, Users, Zap, Leaf, ShieldCheck } from 'lucide-react';
 
 /**
  * RideCard – used on the search results page.
@@ -71,6 +71,12 @@ export function RideCard({ ride, onClick }) {
 
             {/* Badges row */}
             <div className="flex items-center gap-2 mt-3 flex-wrap">
+              {preferences?.womenOnly && (
+                <Badge variant="forest">
+                  <ShieldCheck className="w-3 h-3" />
+                  Women only
+                </Badge>
+              )}
               {preferences?.instantBook && (
                 <Badge variant="lime">
                   <Zap className="w-3 h-3" />

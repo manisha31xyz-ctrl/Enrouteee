@@ -10,6 +10,7 @@ const FOOTER_LINKS = {
   Ride: [
     { label: 'Find a ride', to: '/search' },
     { label: 'Offer a ride', to: '/offer' },
+    { label: 'Smart routes', to: '/routes' },
   ],
   Account: [
     { label: 'Sign in', to: '/login' },

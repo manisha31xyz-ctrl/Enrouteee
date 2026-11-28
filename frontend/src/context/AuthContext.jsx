@@ -90,7 +90,16 @@ export function AuthProvider({ children }) {
 
   /**
    * Checks whether current user holds one of the allowed roles.
-   * TODO [SPRING BOOT]: Enforce matching role-based access control on backend endpoints using @PreAuthorize("hasAnyRole('DRIVER','BOTH')") etc. | ALL protected endpoints | request: JWT claims/authorities | response: 403 Forbidden if role mismatch
+   *
+   * Role matrix (matches backend authorities):
+   *   BOTH  -> grants PASSENGER, DRIVER and BOTH
+   *   ADMIN -> grants ADMIN only
+   *   PASSENGER / DRIVER -> grant only themselves
+   *
+   * TODO [SPRING BOOT]: The backend enforces the real role-based access control via
+   *  @PreAuthorize("hasAnyRole('DRIVER','BOTH')") etc. | ALL protected endpoints |
+   *  request: JWT claims/authorities | response: 403 Forbidden if role mismatch.
+   *  This helper is UX-only and never a substitute for backend authorization.
    * @param {string[]} allowedRoles
    */
   const hasRole = useCallback(
@@ -98,11 +107,19 @@ export function AuthProvider({ children }) {
       if (!user || !user.role) return false;
       if (!allowedRoles || allowedRoles.length === 0) return true;
       const userRole = String(user.role).toUpperCase();
+      const allowed = allowedRoles.map((r) => r.toUpperCase());
+
+      // ADMIN never inherits passenger/driver capabilities and vice-versa.
+      if (userRole === 'ADMIN' || allowed.includes('ADMIN')) {
+        return userRole === 'ADMIN' && allowed.includes('ADMIN');
+      }
       if (userRole === 'BOTH') return true;
-      return allowedRoles.map((r) => r.toUpperCase()).includes(userRole);
+      return allowed.includes(userRole);
     },
     [user]
   );
+
+  const isAdmin = useMemo(() => String(user?.role || '').toUpperCase() === 'ADMIN', [user]);
 
   const value = useMemo(
     () => ({
@@ -110,6 +127,7 @@ export function AuthProvider({ children }) {
       token,
       loading,
       isAuthenticated: Boolean(token && user),
+      isAdmin,
       login,
       register,
       logout,
@@ -120,7 +138,7 @@ export function AuthProvider({ children }) {
       },
       hasRole,
     }),
-    [user, token, loading, login, register, logout, refreshProfile, hasRole]
+    [user, token, loading, isAdmin, login, register, logout, refreshProfile, hasRole]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

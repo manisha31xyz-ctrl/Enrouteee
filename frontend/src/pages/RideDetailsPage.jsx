@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { rideService } from '../services/rideService';
 import { reviewService } from '../services/reviewService';
+import { reliabilityService } from '../services/reliabilityService';
+import { pricingService } from '../services/pricingService';
+import { routeService } from '../services/routeService';
 import { useAuth } from '../hooks/useAuth';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
@@ -9,29 +12,35 @@ import { Loader } from '../components/common/Loader';
 import { ErrorState } from '../components/common/ErrorState';
 import { EmptyState } from '../components/common/EmptyState';
 import { formatDate, formatTime, formatDuration, formatCurrency, extractApiError } from '../utils/formatters';
+import { statusMeta, humanize } from '../utils/enums';
+import toast from 'react-hot-toast';
 import {
   ArrowLeft, Share2, Bookmark, Star, Zap, Leaf, MapPin, Clock,
-  Navigation, Users, Car, ChevronDown, ChevronUp
+  Navigation, Users, Car, ChevronDown, ChevronUp, ShieldCheck, Gauge, Sparkles
 } from 'lucide-react';
 
 function ReviewCard({ review }) {
+  const visibility = review.visibility ? statusMeta('reviewVisibility', review.visibility) : null;
   return (
     <div className="bg-surface-container-low rounded-xl p-4">
-      <div className="flex items-center gap-3 mb-2">
-        <div className="w-9 h-9 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
-          {(review.author?.fullName || '?').charAt(0).toUpperCase()}
-        </div>
-        <div>
-          <p className="text-sm font-semibold text-on-surface">{review.author?.fullName}</p>
-          <div className="flex items-center gap-0.5">
-            {[1, 2, 3, 4, 5].map((v) => (
-              <Star
-                key={v}
-                className={`w-3.5 h-3.5 ${v <= review.rating ? 'fill-secondary text-secondary' : 'text-outline-variant'}`}
-              />
-            ))}
+      <div className="flex items-start justify-between gap-3 mb-2">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
+            {(review.author?.fullName || '?').charAt(0).toUpperCase()}
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-on-surface">{review.author?.fullName}</p>
+            <div className="flex items-center gap-0.5">
+              {[1, 2, 3, 4, 5].map((v) => (
+                <Star
+                  key={v}
+                  className={`w-3.5 h-3.5 ${v <= review.rating ? 'fill-secondary text-secondary' : 'text-outline-variant'}`}
+                />
+              ))}
+            </div>
           </div>
         </div>
+        {visibility && <Badge variant={visibility.variant}>{visibility.label}</Badge>}
       </div>
       {review.comment && (
         <p className="text-sm text-on-surface-variant leading-relaxed">{review.comment}</p>
@@ -50,6 +59,12 @@ export default function RideDetailsPage() {
   const [error, setError] = useState(null);
   const [seats, setSeats] = useState(1);
   const [showReviews, setShowReviews] = useState(false);
+  const [reliability, setReliability] = useState(null);
+  const [pricing, setPricing] = useState(null);
+  const [routeFeedback, setRouteFeedback] = useState([]);
+  const [feedbackRating, setFeedbackRating] = useState(5);
+  const [feedbackComment, setFeedbackComment] = useState('');
+  const [submittingFeedback, setSubmittingFeedback] = useState(false);
 
   useEffect(() => {
     const fetchRide = async () => {
@@ -59,15 +74,20 @@ export default function RideDetailsPage() {
         // TODO [SPRING BOOT]: Fetch single ride details with driver, vehicle, and preferences | GET /api/rides/{id} | request: path param id | response: RideDto
         const data = await rideService.getRideById(id);
         setRide(data);
+        // Secondary panels — best-effort, never block the page.
         if (data.driver?.id) {
-          try {
-            // TODO [SPRING BOOT]: Get reviews for a user | GET /api/reviews/user/{userId} | request: userId | response: List<ReviewDto>
-            const reviewsData = await reviewService.getUserReviews(data.driver.id);
-            setReviews(Array.isArray(reviewsData) ? reviewsData : []);
-          } catch {
-            /* reviews not critical */
-          }
+          reviewService.getUserReviews(data.driver.id)
+            .then((reviewsData) => setReviews(Array.isArray(reviewsData) ? reviewsData : []))
+            .catch(() => {});
+          // TODO [SPRING BOOT]: Latest driver reliability | GET /api/ai/reliability/{driverId} | response: ReliabilityDto
+          reliabilityService.getDriverReliability(data.driver.id)
+            .then(setReliability)
+            .catch(() => {});
         }
+        // TODO [SPRING BOOT]: Backend fare suggestion for this ride | GET /api/pricing/rides/{rideId} | response: PriceEstimateDto
+        pricingService.suggestForRide(id).then(setPricing).catch(() => {});
+        // TODO [SPRING BOOT]: Route feedback for this ride | GET /api/routes/rides/{rideId}/feedback | response: List<RouteFeedbackDto>
+        routeService.getRideFeedback(id).then(setRouteFeedback).catch(() => {});
       } catch (err) {
         setError(extractApiError(err));
       } finally {
@@ -76,6 +96,28 @@ export default function RideDetailsPage() {
     };
     fetchRide();
   }, [id]);
+
+  const submitRouteFeedback = async (e) => {
+    e.preventDefault();
+    setSubmittingFeedback(true);
+    try {
+      // TODO [SPRING BOOT]: Persist route feedback | POST /api/routes/feedback | request: { rideId, rating, comment } | response: RouteFeedbackDto
+      await routeService.submitFeedback({
+        rideId: id,
+        rating: feedbackRating,
+        comment: feedbackComment.trim() || undefined,
+      });
+      toast.success('Thanks — your route feedback helps improve recommendations.');
+      setFeedbackComment('');
+      setFeedbackRating(5);
+      const updated = await routeService.getRideFeedback(id).catch(() => null);
+      if (updated) setRouteFeedback(updated);
+    } catch (err) {
+      toast.error(extractApiError(err, 'Could not submit route feedback.'));
+    } finally {
+      setSubmittingFeedback(false);
+    }
+  };
 
   const handleBook = () => {
     if (!isAuthenticated) {
@@ -126,6 +168,9 @@ export default function RideDetailsPage() {
           {/* Route header */}
           <div>
             <div className="flex items-center gap-2 flex-wrap mb-3">
+              {preferences?.womenOnly && (
+                <Badge variant="forest"><ShieldCheck className="w-3 h-3" />Women only</Badge>
+              )}
               {preferences?.instantBook && (
                 <Badge variant="lime"><Zap className="w-3 h-3" />Instant booking</Badge>
               )}
@@ -301,6 +346,146 @@ export default function RideDetailsPage() {
               </div>
             </div>
           )}
+
+          {/* Driver reliability (AI / backend-scored) */}
+          {reliability && (
+            <div className="bg-surface-container-lowest rounded-2xl border border-brand-border shadow-card p-6">
+              <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+                <h2 className="font-semibold text-lg text-primary flex items-center gap-2">
+                  <Gauge className="w-5 h-5 text-secondary" />
+                  Driver reliability
+                  <Badge variant="lime"><Sparkles className="w-3 h-3" />AI score</Badge>
+                </h2>
+                {reliability.category && (
+                  <Badge variant={statusMeta('reliabilityCategory', reliability.category).variant}>
+                    {statusMeta('reliabilityCategory', reliability.category).label}
+                  </Badge>
+                )}
+              </div>
+              <div className="flex items-center gap-5">
+                <div className="text-center shrink-0">
+                  <p className="font-editorial text-4xl font-medium text-primary leading-none">
+                    {Number(reliability.score).toFixed(1)}
+                  </p>
+                  <p className="text-[11px] uppercase tracking-wider text-on-surface-variant mt-1">of 100</p>
+                </div>
+                <div className="flex-1 min-w-0">
+                  {Array.isArray(reliability.factors) && reliability.factors.length > 0 && (
+                    <ul className="space-y-1.5">
+                      {reliability.factors.map((factor, i) => (
+                        <li key={i} className="flex items-start gap-2 text-sm text-on-surface-variant">
+                          <span className="material-symbols-outlined text-[16px] text-secondary shrink-0">check_circle</span>
+                          <span>{factor}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {reliability.sampleSize != null && (
+                    <p className="text-xs text-on-surface-variant mt-2">Based on {reliability.sampleSize} completed ride{reliability.sampleSize !== 1 ? 's' : ''}.</p>
+                  )}
+                </div>
+              </div>
+              {reliability.explanation && (
+                <p className="text-xs text-on-surface-variant leading-relaxed mt-3 border-t border-brand-border pt-3">
+                  {reliability.explanation}
+                  {reliability.method && <span className="text-outline"> · method: {reliability.method}</span>}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Backend fare suggestion */}
+          {pricing && (
+            <div className="bg-surface-container-lowest rounded-2xl border border-brand-border shadow-card p-6">
+              <h2 className="font-semibold text-lg text-primary flex items-center gap-2 mb-4">
+                <Sparkles className="w-5 h-5 text-secondary" />
+                Fare breakdown
+                <Badge variant="neutral">Backend pricing</Badge>
+              </h2>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {[
+                  { label: 'Base fare', value: pricing.basePrice },
+                  { label: 'Demand', value: pricing.demandAdjust },
+                  { label: 'Route', value: pricing.routeAdjust },
+                  { label: 'Suggested', value: pricing.finalPrice, emphasis: true },
+                ].map(({ label, value, emphasis }) => (
+                  <div key={label} className="rounded-xl bg-surface-container-low border border-brand-border px-3 py-2">
+                    <div className="text-[11px] uppercase tracking-wider text-on-surface-variant">{label}</div>
+                    <div className={`text-sm font-semibold mt-0.5 ${emphasis ? 'text-primary' : 'text-on-surface'}`}>
+                      {formatCurrency(value)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {pricing.explanation && (
+                <p className="text-xs text-on-surface-variant leading-relaxed mt-3">{pricing.explanation}</p>
+              )}
+              {pricing.dataQuality && (
+                <p className="text-[11px] text-outline mt-1">Data quality: {humanize(pricing.dataQuality)}</p>
+              )}
+            </div>
+          )}
+
+          {/* Route feedback */}
+          <div className="bg-surface-container-lowest rounded-2xl border border-brand-border shadow-card p-6">
+            <h2 className="font-semibold text-lg text-primary flex items-center gap-2 mb-1">
+              <Navigation className="w-5 h-5 text-secondary" />
+              Route feedback
+            </h2>
+            <p className="text-sm text-on-surface-variant mb-4">
+              Helpful for improving route recommendations.
+            </p>
+
+            {routeFeedback.length > 0 && (
+              <div className="space-y-2 mb-5">
+                {routeFeedback.slice(0, 5).map((fb) => (
+                  <div key={fb.id} className="flex items-start justify-between gap-3 bg-surface-container-low rounded-xl px-4 py-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-0.5">
+                        {[1, 2, 3, 4, 5].map((v) => (
+                          <Star key={v} className={`w-3.5 h-3.5 ${v <= fb.rating ? 'fill-secondary text-secondary' : 'text-outline-variant'}`} />
+                        ))}
+                      </div>
+                      {fb.comment && <p className="text-sm text-on-surface-variant mt-1">{fb.comment}</p>}
+                    </div>
+                    <span className="text-[11px] text-outline shrink-0">{formatDate(fb.createdAt)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {isAuthenticated ? (
+              <form onSubmit={submitRouteFeedback} className="space-y-3">
+                <div className="flex items-center gap-2" role="radiogroup" aria-label="Route rating">
+                  {[1, 2, 3, 4, 5].map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setFeedbackRating(value)}
+                      aria-label={`${value} star${value > 1 ? 's' : ''}`}
+                      className="p-1 rounded-lg hover:bg-surface-container-low transition-colors"
+                    >
+                      <Star className={`w-6 h-6 ${value <= feedbackRating ? 'fill-secondary text-secondary' : 'text-outline-variant'}`} />
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  rows={2}
+                  value={feedbackComment}
+                  onChange={(e) => setFeedbackComment(e.target.value)}
+                  placeholder="How was this route? (optional)"
+                  className="w-full rounded-xl bg-surface-container-low border border-brand-border px-4 py-3 text-sm text-on-surface placeholder:text-outline focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                />
+                <Button type="submit" size="sm" variant="secondary" loading={submittingFeedback}>
+                  Submit feedback
+                </Button>
+              </form>
+            ) : (
+              <p className="text-sm text-on-surface-variant">
+                <Link to="/login" className="text-primary font-semibold hover:underline">Sign in</Link> to leave route feedback.
+              </p>
+            )}
+          </div>
 
           {/* Reviews */}
           <div className="bg-surface-container-lowest rounded-2xl border border-brand-border shadow-card p-6">

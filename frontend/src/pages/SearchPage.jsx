@@ -13,7 +13,7 @@ import { EmptyState } from '../components/common/EmptyState';
 import { ErrorState } from '../components/common/ErrorState';
 import { RideCardSkeleton } from '../components/common/Loader';
 import { extractApiError } from '../utils/formatters';
-import { MapPin, Calendar, Users, SlidersHorizontal, X, Zap, Clock } from 'lucide-react';
+import { MapPin, Calendar, Users, SlidersHorizontal, X, Zap, Clock, ShieldCheck } from 'lucide-react';
 
 const searchSchema = z.object({
   from: z.string().min(1, 'Enter a departure city'),
@@ -29,7 +29,18 @@ export default function SearchPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [filterInstant, setFilterInstant] = useState(false);
+  const [filterWomen, setFilterWomen] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+  const [sort, setSort] = useState(searchParams.get('sort') || 'departureTime,asc');
+
+  // Sort options map directly to backend `sort` values (property,direction).
+  const SORT_OPTIONS = [
+    { value: 'departureTime,asc', label: 'Departure — soonest' },
+    { value: 'departureTime,desc', label: 'Departure — latest' },
+    { value: 'price,asc', label: 'Price — lowest' },
+    { value: 'price,desc', label: 'Price — highest' },
+    { value: 'createdAt,desc', label: 'Recently published' },
+  ];
 
   const { register, handleSubmit, formState: { errors }, reset } = useForm({
     resolver: zodResolver(searchSchema),
@@ -51,6 +62,7 @@ export default function SearchPage() {
         to: searchParams.get('to'),
         date: searchParams.get('date'),
         seats: searchParams.get('seats'),
+        sort,
         ...params,
       });
       setRides(Array.isArray(result) ? result : result?.content || []);
@@ -66,7 +78,7 @@ export default function SearchPage() {
       fetchRides();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams.toString()]);
+  }, [searchParams.toString(), sort]);
 
   const onSearch = (data) => {
     setSearchParams({
@@ -77,9 +89,11 @@ export default function SearchPage() {
     });
   };
 
-  const filteredRides = filterInstant
-    ? rides.filter((r) => r.preferences?.instantBook)
-    : rides;
+  const filteredRides = rides.filter((r) => {
+    if (filterInstant && !r.preferences?.instantBook) return false;
+    if (filterWomen && !r.preferences?.womenOnly) return false;
+    return true;
+  });
 
   const hasSearched = searchParams.get('from') && searchParams.get('to');
 
@@ -185,13 +199,38 @@ export default function SearchPage() {
                   <Zap className="w-3.5 h-3.5" />
                   Instant book
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setFilterWomen((v) => !v)}
+                  className={`px-4 py-2 rounded-full text-sm font-semibold flex items-center gap-1.5 transition-colors shadow-subtle ${
+                    filterWomen
+                      ? 'bg-primary text-on-primary'
+                      : 'bg-surface-container-lowest text-on-surface hover:bg-surface-container border border-brand-border'
+                  }`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  Women only
+                </button>
               </div>
-              <div className="text-sm text-on-surface-variant">
+              <div className="flex items-center gap-3">
                 {!loading && !error && (
-                  <span>
+                  <span className="text-sm text-on-surface-variant">
                     {filteredRides.length} ride{filteredRides.length !== 1 ? 's' : ''} found
                   </span>
                 )}
+                <label className="flex items-center gap-2">
+                  <span className="sr-only">Sort rides</span>
+                  <span className="text-sm text-on-surface-variant hidden sm:inline">Sort</span>
+                  <select
+                    value={sort}
+                    onChange={(e) => setSort(e.target.value)}
+                    className="rounded-full bg-surface-container-lowest border border-brand-border px-3 py-2 text-sm font-semibold text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                  >
+                    {SORT_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value}>{o.label}</option>
+                    ))}
+                  </select>
+                </label>
               </div>
             </div>
 

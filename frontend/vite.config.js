@@ -12,6 +12,13 @@ export default defineConfig({
         changeOrigin: true,
         secure: false,
       },
+      // STOMP/SockJS live-tracking endpoint (WebSocket + SockJS XHR fallback)
+      '/ws': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+        secure: false,
+        ws: true,
+      },
     },
   },
 });
